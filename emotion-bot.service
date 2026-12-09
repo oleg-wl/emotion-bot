@@ -1,0 +1,21 @@
+# Emotion Bot — systemd unit
+# Установка: cp emotion-bot.service /etc/systemd/system/ && systemctl daemon-reload
+[Unit]
+Description=Emotion Bot (Telegram)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# При необходимости поменяйте пользователя/группу на свои.
+User=emotionbot
+Group=emotionbot
+WorkingDirectory=/opt/emotion-bot
+EnvironmentFile=/opt/emotion-bot/.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/emotion-bot/.venv/bin/python bot.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
