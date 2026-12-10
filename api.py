@@ -6,6 +6,7 @@
 """
 
 import json
+import ssl
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -94,9 +95,16 @@ class _Handler(BaseHTTPRequestHandler):
         pass
 
 
-def start_api(db, host, port):
-    """Запускает HTTP-сервер в фоновом потоке. Возвращает объект сервера."""
+def start_api(db, host, port, certfile=None, keyfile=None):
+    """Запускает HTTP(S)-сервер в фоновом потоке. Возвращает объект сервера.
+
+    Если заданы certfile и keyfile, сервер оборачивается в TLS (HTTPS).
+    """
     handler = type("ApiHandler", (_Handler,), {"db": db})
     server = ThreadingHTTPServer((host, port), handler)
+    if certfile and keyfile:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(certfile, keyfile)
+        server.socket = context.wrap_socket(server.socket, server_side=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server

@@ -76,9 +76,11 @@ sudo systemctl restart emotion-bot
 - Если используете другого пользователя, поменяйте `User=`/`Group=` в
   `emotion-bot.service`.
 
-## HTTP API
+## HTTP API (HTTPS, self-signed)
 
-- API слушает на `0.0.0.0:8080` (по умолчанию). Для доступа снаружи откройте порт:
-  `sudo ufw allow 8080` (или `sudo firewall-cmd --add-port=8080/tcp --permanent`).
-- Чтобы команда `/api` показывала корректный публичный адрес, задайте в `.env`:
-  `API_PUBLIC_URL=http://<IP_сервера>:8080`.
+- Выпустите сертификат: `./gen_cert.sh <IP_сервера>` (создаст `certs/cert.pem` и `certs/key.pem`).
+- Права на ключ: `sudo chown emotionbot:emotionbot certs/key.pem certs/cert.pem && chmod 600 certs/key.pem`.
+- В `.env` укажите: `API_PORT=8443`, `API_CERT=certs/cert.pem`, `API_KEY=certs/key.pem`,
+  `API_PUBLIC_URL=https://<IP_сервера>:8443`.
+- Откройте порт: `sudo ufw allow 8443` (или `sudo firewall-cmd --add-port=8443/tcp --permanent`).
+- Проверка: `curl -k https://<IP_сервера>:8443/health`.

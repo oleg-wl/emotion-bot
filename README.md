@@ -77,8 +77,14 @@ python -m unittest discover -s tests
 
 Авторизация: заголовок `Authorization: Bearer <TOKEN>` или параметр `?token=<TOKEN>`.
 
+API работает по HTTPS (self-signed). Пример запроса:
+
 ```bash
-curl -H "Authorization: Bearer <TOKEN>" "http://<IP_сервера>:8080/responses?limit=50&since=2026-12-01"
+# без проверки сертификата
+curl -k -H "Authorization: Bearer <TOKEN>" "https://<IP_сервера>:8443/responses?limit=50&since=2026-12-01"
+
+# или с проверкой по своему CA
+curl --cacert certs/cert.pem -H "Authorization: Bearer <TOKEN>" "https://<IP_сервера>:8443/responses?limit=50&since=2026-12-01"
 ```
 
 Параметры `/responses`:
@@ -97,11 +103,14 @@ curl -H "Authorization: Bearer <TOKEN>" "http://<IP_сервера>:8080/respons
 }
 ```
 
+Выпуск сертификата: `./gen_cert.sh <IP_сервера>` (создаёт `certs/cert.pem` и `certs/key.pem`).
+
 Переменные окружения:
 
 - `API_HOST` — интерфейс, по умолчанию `0.0.0.0`;
-- `API_PORT` — порт, по умолчанию `8080`;
-- `API_PUBLIC_URL` — публичный адрес для команды `/api` (например `http://ваш_ip:8080`).
+- `API_PORT` — порт, по умолчанию `8080` (для HTTPS удобнее `8443`);
+- `API_CERT` / `API_KEY` — пути к сертификату и ключу (если заданы — включается HTTPS);
+- `API_PUBLIC_URL` — публичный адрес для команды `/api` (например `https://<IP>:8443`).
 
 ## Примечания
 

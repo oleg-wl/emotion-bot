@@ -256,6 +256,8 @@ def main() -> None:
         db,
         os.environ.get("API_HOST", "0.0.0.0"),
         int(os.environ.get("API_PORT", "8080")),
+        os.environ.get("API_CERT"),
+        os.environ.get("API_KEY"),
     )
 
     application.add_handler(CommandHandler("start", start_command))

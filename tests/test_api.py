@@ -1,4 +1,8 @@
 import json
+import os
+import shutil
+import ssl
+import subprocess
 import tempfile
 import unittest
 import urllib.error
@@ -49,6 +53,47 @@ class TestApi(unittest.TestCase):
     def test_token_scoped_to_own_records(self):
         status, body = self._get(f"/responses?token={self.token1}")
         self.assertEqual(status, 200)
+        self.assertEqual(body["count"], 1)
+        self.assertEqual(body["responses"][0]["emotion"], "радость")
+
+
+class TestApiTls(unittest.TestCase):
+    def setUp(self):
+        if shutil.which("openssl") is None:
+            self.skipTest("openssl not available")
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db = database.Database(os.path.join(self.tmp.name, "test.db"))
+        self.db.save_emotion(1, None, "радость")
+        self.token1 = self.db.get_or_create_api_token(1)
+
+        cert = os.path.join(self.tmp.name, "cert.pem")
+        key = os.path.join(self.tmp.name, "key.pem")
+        subprocess.run(
+            ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+             "-keyout", key, "-out", cert, "-days", "1",
+             "-subj", "/CN=127.0.0.1",
+             "-addext", "subjectAltName=IP:127.0.0.1"],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        self.server = api.start_api(self.db, "127.0.0.1", 0, cert, key)
+        self.port = self.server.server_address[1]
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.tmp.cleanup()
+
+    def _get_https(self, path):
+        ctx = ssl._create_unverified_context()
+        req = urllib.request.Request(f"https://127.0.0.1:{self.port}{path}")
+        with urllib.request.urlopen(req, context=ctx) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    def test_https_health(self):
+        self.assertEqual(self._get_https("/health"), {"status": "ok"})
+
+    def test_https_returns_own_records(self):
+        body = self._get_https(f"/responses?token={self.token1}")
         self.assertEqual(body["count"], 1)
         self.assertEqual(body["responses"][0]["emotion"], "радость")
 

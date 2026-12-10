@@ -7,3 +7,4 @@ emotions.db
 .env
 .pytest_cache/
 .vscode/
+certs/
