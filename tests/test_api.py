@@ -56,6 +56,30 @@ class TestApi(unittest.TestCase):
         self.assertEqual(body["count"], 1)
         self.assertEqual(body["responses"][0]["emotion"], "радость")
 
+    def test_limit_non_numeric_returns_400(self):
+        status, _ = self._get(f"/responses?token={self.token1}&limit=abc")
+        self.assertEqual(status, 400)
+
+    def test_limit_clamped_to_range(self):
+        self.db.save_emotion(1, None, "спокойствие")
+        _, body = self._get(f"/responses?token={self.token1}&limit=-1")
+        self.assertEqual(body["count"], 1)
+        _, body = self._get(f"/responses?token={self.token1}&limit=0")
+        self.assertEqual(body["count"], 1)
+        _, body = self._get(f"/responses?token={self.token1}&limit=1000")
+        self.assertEqual(body["count"], 2)
+
+    def test_since_with_Z_filter(self):
+        self.db.save_emotion(1, None, "спокойствие")
+        _, body = self._get(f"/responses?token={self.token1}&since=2030-01-01T00:00:00Z")
+        self.assertEqual(body["count"], 0)
+        _, body = self._get(f"/responses?token={self.token1}&since=2000-01-01T00:00:00Z")
+        self.assertEqual(body["count"], 2)
+
+    def test_invalid_since_returns_400(self):
+        status, _ = self._get(f"/responses?token={self.token1}&since=not-a-date")
+        self.assertEqual(status, 400)
+
 
 class TestApiTls(unittest.TestCase):
     def setUp(self):

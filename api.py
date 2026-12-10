@@ -8,6 +8,7 @@
 import json
 import ssl
 import threading
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -83,8 +84,26 @@ class _Handler(BaseHTTPRequestHandler):
 
         if path == "/responses":
             qs = parse_qs(urlparse(self.path).query)
-            limit = min(int(qs.get("limit", ["100"])[0]), 1000)
-            since = qs.get("since", [None])[0]
+
+            try:
+                limit = int(qs.get("limit", ["100"])[0])
+            except (TypeError, ValueError):
+                self._json({"error": "bad limit"}, 400)
+                return
+            limit = max(1, min(limit, 1000))
+
+            since = None
+            since_raw = qs.get("since", [None])[0]
+            if since_raw:
+                try:
+                    since = datetime.fromisoformat(since_raw.replace("Z", "+00:00"))
+                except ValueError:
+                    self._json({"error": "bad since"}, 400)
+                    return
+                if since.tzinfo is None:
+                    since = since.replace(tzinfo=timezone.utc)
+                since = since.astimezone(timezone.utc).isoformat()
+
             rows = self.db.get_responses(limit=limit, since=since, chat_id=chat_id)
             self._json({"count": len(rows), "responses": rows})
             return
@@ -105,6 +124,8 @@ def start_api(db, host, port, certfile=None, keyfile=None):
     if certfile and keyfile:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(certfile, keyfile)
-        server.socket = context.wrap_socket(server.socket, server_side=True)
+        server.socket = context.wrap_socket(
+            server.socket, server_side=True, do_handshake_on_connect=False
+        )
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
