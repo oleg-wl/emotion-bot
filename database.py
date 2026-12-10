@@ -1,5 +1,6 @@
 """Хранение ответов и расписания в SQLite."""
 
+import secrets
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -39,6 +40,13 @@ CREATE TABLE IF NOT EXISTS responses (
     created_at TEXT NOT NULL,
     reason_at TEXT,
     FOREIGN KEY (reminder_id) REFERENCES reminders (id)
+);
+
+CREATE TABLE IF NOT EXISTS api_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat_id INTEGER NOT NULL UNIQUE,
+    token TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_reminders_chat ON reminders (chat_id, scheduled_at);
@@ -191,4 +199,51 @@ class Database:
                 "FROM responses WHERE chat_id = ? ORDER BY created_at DESC LIMIT ?",
                 (chat_id, limit),
             ).fetchall()
+        return [dict(r) for r in rows]
+
+    # ---- api tokens ----
+
+    def get_or_create_api_token(self, chat_id):
+        """Возвращает существующий токен для чата или создаёт новый."""
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT token FROM api_tokens WHERE chat_id = ?",
+                (chat_id,),
+            ).fetchone()
+            if row:
+                return row["token"]
+            token = secrets.token_urlsafe(32)
+            conn.execute(
+                "INSERT INTO api_tokens (chat_id, token, created_at) VALUES (?, ?, ?)",
+                (chat_id, token, utcnow_iso()),
+            )
+            return token
+
+    def get_chat_id_by_token(self, token):
+        """Возвращает chat_id по токену или None."""
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT chat_id FROM api_tokens WHERE token = ?",
+                (token,),
+            ).fetchone()
+        return row["chat_id"] if row else None
+
+
+    def get_responses(self, limit=100, since=None, chat_id=None):
+        """Выборка ответов для API: фильтры по дате и чату."""
+        query = "SELECT id, emotion, reason, created_at FROM responses"
+        conditions = []
+        params = []
+        if chat_id is not None:
+            conditions.append("chat_id = ?")
+            params.append(chat_id)
+        if since:
+            conditions.append("created_at >= ?")
+            params.append(since)
+        if conditions:
+            query += " WHERE " + " AND ".join(conditions)
+        query += " ORDER BY created_at DESC LIMIT ?"
+        params.append(limit)
+        with self._conn() as conn:
+            rows = conn.execute(query, params).fetchall()
         return [dict(r) for r in rows]

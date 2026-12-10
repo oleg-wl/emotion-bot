@@ -75,3 +75,10 @@ sudo systemctl restart emotion-bot
 - Файл `.env` не хранится в Git — токен остаётся только на сервере.
 - Если используете другого пользователя, поменяйте `User=`/`Group=` в
   `emotion-bot.service`.
+
+## HTTP API
+
+- API слушает на `0.0.0.0:8080` (по умолчанию). Для доступа снаружи откройте порт:
+  `sudo ufw allow 8080` (или `sudo firewall-cmd --add-port=8080/tcp --permanent`).
+- Чтобы команда `/api` показывала корректный публичный адрес, задайте в `.env`:
+  `API_PUBLIC_URL=http://<IP_сервера>:8080`.

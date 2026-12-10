@@ -12,6 +12,7 @@ from telegram.ext import (
     filters,
 )
 
+import api
 import database
 import scheduler
 
@@ -24,7 +25,8 @@ WELCOME = (
     "/run — запустить неделю напоминаний\n"
     "/podskazka — список основных эмоций\n"
     "/status — последние ответы и пропущенные напоминания\n"
-    "/stop — остановить напоминания"
+    "/stop — остановить напоминания\n"
+    "/api — получить API-токен для доступа к своим ответам"
 )
 
 QUESTION = "Какие эмоции ты сейчас чувствуешь?"
@@ -132,6 +134,23 @@ async def stop_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     await update.message.reply_text(STOP_TEXT)
 
 
+async def api_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.effective_chat is None:
+        return
+    db = context.bot_data["db"]
+    chat_id = update.effective_chat.id
+    token = db.get_or_create_api_token(chat_id)
+    base = context.bot_data.get("api_base", "http://localhost:8080")
+    await update.message.reply_text(
+        "Ваш API-токен для доступа к своим ответам:\n\n"
+        f"{token}\n\n"
+        "Пример запроса:\n"
+        f'curl -H "Authorization: Bearer {token}" {base}/responses\n\n'
+        "Токен привязан к вашему чату и даёт доступ только к вашим записям. "
+        "Храните его в секрете."
+    )
+
+
 async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if update.effective_chat is None:
         return
@@ -231,12 +250,20 @@ def main() -> None:
     application = Application.builder().token(token).build()
     application.bot_data["db"] = db
     application.bot_data["tz"] = tz
+    application.bot_data["api_base"] = os.environ.get("API_PUBLIC_URL", "http://localhost:8080")
+
+    api.start_api(
+        db,
+        os.environ.get("API_HOST", "0.0.0.0"),
+        int(os.environ.get("API_PORT", "8080")),
+    )
 
     application.add_handler(CommandHandler("start", start_command))
     application.add_handler(CommandHandler("run", run_command))
     application.add_handler(CommandHandler("podskazka", podskazka_command))
     application.add_handler(CommandHandler("status", status_command))
     application.add_handler(CommandHandler("stop", stop_command))
+    application.add_handler(CommandHandler("api", api_command))
     application.add_handler(
         MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message)
     )
