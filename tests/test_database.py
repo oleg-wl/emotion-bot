@@ -91,6 +91,13 @@ class TestDatabase(unittest.TestCase):
         self.assertIn("reason", rows[0])
         self.assertIn("created_at", rows[0])
 
+    def test_get_last_run_days(self):
+        self.assertIsNone(self.db.get_last_run_days(1))
+        self.db.start_run(1, date(2026, 1, 2), date(2026, 1, 8))  # 7 дней
+        self.assertEqual(self.db.get_last_run_days(1), 7)
+        self.db.start_run(1, date(2026, 2, 1), date(2026, 3, 2))  # 30 дней
+        self.assertEqual(self.db.get_last_run_days(1), 30)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,7 +3,7 @@
 import secrets
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 
 def utcnow_iso():
@@ -249,3 +249,16 @@ class Database:
         with self._conn() as conn:
             rows = conn.execute(query, params).fetchall()
         return [dict(r) for r in rows]
+
+    def get_last_run_days(self, chat_id):
+        """Длительность последней серии в днях или None."""
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT start_date, end_date FROM runs WHERE chat_id = ? ORDER BY id DESC LIMIT 1",
+                (chat_id,),
+            ).fetchone()
+        if not row:
+            return None
+        start = date.fromisoformat(row["start_date"])
+        end = date.fromisoformat(row["end_date"])
+        return (end - start).days + 1
